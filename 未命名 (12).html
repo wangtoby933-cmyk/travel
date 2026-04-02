@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Travel Plan</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .itinerary-day { border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+        .hotel-card { background: #f9fafb; border-radius: 8px; padding: 16px; }
+        .reminder { background: #fff8e6; padding: 8px 12px; border-radius: 6px; margin: 6px 0; font-size: 14px; color: #856406; }
+        .jr-reminder { background: #e6f4ff; padding: 10px 14px; border-radius: 6px; margin: 8px 0; font-size: 14px; color: #0c5a96; }
+        .transport-reminder { background: #ecfdf5; padding: 10px 14px; border-radius: 6px; margin: 8px 0; font-size: 14px; color: #065f46; }
+        .link { color: #1d4ed8; text-decoration: underline; }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans">
+
+<nav class="bg-white shadow sticky top-0 z-50">
+    <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
+        <h1 class="text-lg font-bold text-blue-600">Travel Plan</h1>
+    </div>
+</nav>
+
+<main class="max-w-5xl mx-auto px-4 py-8">
+    <div class="text-center mb-6">
+        <h2 class="text-2xl font-bold">Travel Plan</h2>
+    </div>
+
+    <div class="bg-white rounded-xl p-6 shadow mb-6">
+        <form id="travelForm" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+                <label class="block text-sm mb-1">Destination</label>
+                <input type="text" id="dest" value="tokyo" class="w-full border p-2 rounded" placeholder="tokyo / london / bangkok">
+            </div>
+            <div>
+                <label class="block text-sm mb-1">Days</label>
+                <input type="number" id="days" value="3" min="1" max="10" class="w-full border p-2 rounded">
+            </div>
+            <div>
+                <label class="block text-sm mb-1">Budget (HKD)</label>
+                <select id="budget" class="w-full border p-2 rounded">
+                    <option value="low">Under 5,000</option>
+                    <option value="medium" selected>5,000 - 15,000</option>
+                    <option value="high">Over 15,000</option>
+                </select>
+            </div>
+            <button type="submit" class="bg-blue-600 text-white py-2 rounded hover:bg-blue-700">
+                Generate Plan
+            </button>
+        </form>
+    </div>
+
+    <div id="loading" class="hidden text-center py-4">
+        <div class="inline-block h-6 w-6 animate-spin rounded-full border-2 border-blue-200 border-t-blue-600"></div>
+        <p>Loading your plan...</p>
+    </div>
+
+    <div id="result" class="hidden space-y-8">
+        <!-- JR REMINDER (ONLY SHOW FOR TOKYO) -->
+        <div id="jrReminder" class="bg-white p-6 rounded-xl shadow hidden">
+            <h3 class="font-bold text-lg mb-3">JR Transportation Important Reminders</h3>
+            <div class="jr-reminder">
+                <i class="fa-solid fa-train-subway mr-1"></i> 
+                <strong>Must prepare:</strong> JR Pass / Suica / Pasmo IC card for all JR lines.
+            </div>
+            <div class="jr-reminder">
+                <i class="fa-solid fa-clock mr-1"></i> 
+                JR Yamanote Line operates from 04:30 to 01:00 (early morning until late night).
+            </div>
+            <div class="jr-reminder">
+                <i class="fa-solid fa-exclamation-circle mr-1"></i> 
+                Rush hours: 07:30–09:00 and 17:30–19:00. Avoid traveling during these times.
+            </div>
+            <div class="jr-reminder">
+                <i class="fa-solid fa-ticket mr-1"></i> 
+                Keep your IC card charged. Do not eat or talk loudly on the train.
+            </div>
+        </div>
+
+        <!-- LOCAL TRANSPORT REMINDER (ALL CITIES) -->
+        <div id="transportReminder" class="bg-white p-6 rounded-xl shadow">
+            <h3 class="font-bold text-lg mb-3">Local Transportation Guide</h3>
+            <div id="transportContent" class="transport-reminder"></div>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow">
+            <h3 class="font-bold text-lg mb-3">Daily Itinerary</h3>
+            <div id="itinerary" class="space-y-6"></div>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow">
+            <h3 class="font-bold text-lg mb-3">Recommended Hotels</h3>
+            <div id="hotels" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+        </div>
+    </div>
+</main>
+
+<script>
+const data = {
+    tokyo: {
+        transport: "Tokyo: Use JR Lines + Metro. IC cards (Suica/Pasmo) work everywhere. Yamanote Line loops major attractions.",
+        days: [
+            { day:1, title:"Classic Tokyo", 
+                morning:{ name:"Senso-ji Temple", station:"JR Ueno + Ginza Line", link:"https://www.senso-ji.jp/en/", remind:"Wear comfortable walking shoes. Prepare cash for street food and souvenirs. Respect local culture and keep quiet." }, 
+                afternoon:{ name:"Tokyo Tower", station:"JR Hamamatsucho", link:"https://www.tokyotower.co.jp/en/", remind:"Book online tickets in advance to skip queues. The top deck offers the best city view. Go before sunset for both day and night scenery." }, 
+                evening:{ name:"Odaiba", station:"JR Shinagawa → Rinkai Line", link:"https://www.odaiba.net/en/", remind:"Best to visit after 18:00 for light shows. Bring a light jacket as it is windy near the bay." } },
+            { day:2, title:"City Center", 
+                morning:{ name:"Meiji Shrine", station:"JR Harajuku", link:"https://www.meijijingu.or.jp/en/", remind:"Maintain silence and respect. Dress modestly. Do not run or take photos in restricted areas." }, 
+                afternoon:{ name:"Shibuya Crossing", station:"JR Shibuya", link:"https://www.shibuya-scramble-square.com/en/", remind:"Watch the world’s busiest crossing. Take photos from the pedestrian bridge for safety." }, 
+                evening:{ name:"Shinjuku", station:"JR Shinjuku", link:"https://www.gotokyo.org/en/destinations/western-tokyo/shinjuku/index.html", remind:"Small bars in Golden Gai. Be polite to staff. No photography without permission." } },
+            { day:3, title:"Luxury Area", 
+                morning:{ name:"Imperial Palace", station:"JR Tokyo Station", link:"https://www.kunaicho.go.jp/e-index.html", remind:"Closed on Mondays and national holidays. Free entry. Walk slowly and enjoy the peaceful garden." }, 
+                afternoon:{ name:"Ginza", station:"JR Ginza", link:"https://www.ginza.info/en/", remind:"Most shops open at 10:00. Luxury shopping area. Credit cards are widely accepted." }, 
+                evening:{ name:"Daikanyama", station:"JR Shibuya", link:"https://www.gotokyo.org/en/destinations/western-tokyo/daikanyama-nakameguro/index.html", remind:"Quiet and stylish area. Perfect for evening walk, cafes and small shops." } },
+            { day:4, title:"Nature & Relax", 
+                morning:{ name:"Ueno Park", station:"JR Ueno", link:"https://www.env.go.jp/en/green/ueno/", remind:"Beautiful cherry blossoms in spring. Many museums nearby. Wear comfortable shoes." }, 
+                afternoon:{ name:"Akihabara", station:"JR Akihabara", link:"https://www.akiba.or.jp/en/", remind:"Anime, electronics and games. Tax-free for tourists. Bring cash for small shops." }, 
+                evening:{ name:"Ryogoku", station:"JR Ryogoku", link:"https://www.ryogoku-kokugikan.jp/en/", remind:"Sumo wrestling area. Visit the museum. Try local chanko nabe hot pot." } },
+            { day:5, title:"Local Town", 
+                morning:{ name:"Kichijoji", station:"JR Kichijoji", link:"https://www.gotokyo.org/en/destinations/western-tokyo/kichijoji/index.html", remind:"Inokashira Park for boating and relaxing. Local cafes and vintage shops." }, 
+                afternoon:{ name:"Mitaka", station:"JR Mitaka", link:"https://www.ghibli-museum.jp/en/", remind:"Ghibli Museum requires advance booking. No photos inside the museum." }, 
+                evening:{ name:"Shimokitazawa", station:"JR Shimo-kitazawa", link:"https://www.gotokyo.org/en/destinations/western-tokyo/shimokitazawa/index.html", remind:"Vintage clothing and trendy shops. Great for young people and unique finds." } },
+            { day:6, title:"Bay Side", 
+                morning:{ name:"Toyosu Market", station:"JR Toyosu", link:"https://www.shijo-tokyo.co.jp/toyosu/en/", remind:"Fresh seafood and sushi. Arrive early for best quality. Eat at the market restaurants." }, 
+                afternoon:{ name:"Odaiba Beach", station:"Rinkai Line", link:"https://www.odaiba.net/en/", remind:"Relax by the bay. Photo spot with Rainbow Bridge and Tokyo skyline." }, 
+                evening:{ name:"Tennozu Isle", station:"Tennozu Station", link:"https://www.tennozu-isle.com/", remind:"Modern cafes and art galleries. Beautiful night lights by the canal." } },
+            { day:7, title:"Western Tokyo", 
+                morning:{ name:"Kawasaki", station:"JR Kawasaki", link:"https://www.kawasaki-navi.com/en/", remind:"Local market and old town atmosphere. Affordable street food and snacks." }, 
+                afternoon:{ name:"Yokohama Chinatown", station:"JR Yokohama", link:"https://www.yokohamachinatown.or.jp/en/", remind:"Largest Chinatown in Japan. Try Chinese food and buy snacks." }, 
+                evening:{ name:"Yokohama Port", station:"JR Yokohama", link:"https://www.yokohama-port.com/en/", remind:"Beautiful night view. Take a walk by the bay. Cosmo World ferris wheel." } },
+            { day:8, title:"Historic Walk", 
+                morning:{ name:"Yanaka Cemetery", station:"JR Nippori", link:"https://www.gotokyo.org/en/destinations/old-tokyo/yanaka/index.html", remind:"Old Tokyo atmosphere. Temples and nature. Be respectful and quiet." }, 
+                afternoon:{ name:"Nezu Shrine", station:"JR Nezu", link:"https://www.nezujinja.or.jp/en/", remind:"Famous red torii gates. Great for photos. Dress modestly." }, 
+                evening:{ name:"Asagaya", station:"JR Asagaya", link:"https://www.gotokyo.org/en/destinations/western-tokyo/asagaya/index.html", remind:"Local dinner and small restaurants. Traditional Japanese vibe." } },
+            { day:9, title:"Shopping Day", 
+                morning:{ name:"Ikebukuro", station:"JR Ikebukuro", link:"https://www.gotokyo.org/en/destinations/northern-tokyo/ikebukuro/index.html", remind:"Big malls and department stores. Tax-free available. Sunshine City nearby." }, 
+                afternoon:{ name:"Nakano Broadway", station:"JR Nakano", link:"https://www.nakano-broadway.jp/en/", remind:"Anime toys and collectibles. Many small shops for otaku culture." }, 
+                evening:{ name:"Koto City", station:"JR Koto", link:"https://www.gotokyo.org/en/destinations/eastern-tokyo/koto/index.html", remind:"Local residential area. Experience real Japanese daily life." } },
+            { day:10, title:"Relax & Leisure", 
+                morning:{ name:"Meguro River", station:"JR Meguro", link:"https://www.gotokyo.org/en/destinations/central-tokyo/meguro/index.html", remind:"Calm and quiet walk. Beautiful cherry blossoms in spring." }, 
+                afternoon:{ name:"Ebisu", station:"JR Ebisu", link:"https://www.gotokyo.org/en/destinations/central-tokyo/ebisu/index.html", remind:"Coffee shops and relaxing area. Enjoy slow afternoon." }, 
+                evening:{ name:"Roppongi", station:"JR Roppongi", link:"https://www.roppongihills.com/en/", remind:"Light up at night. Roppongi Hills observation deck." } }
+        ],
+        hotels: {
+            low: [ 
+                { name:"Capsule Hotel Anshin Oyado Shibuya", price:"320 HKD/night", location:"2-min walk JR Shibuya", link:"https://www.anshin-oyado.com/en/" }, 
+                { name:"Sakura Hotel Ueno", price:"280 HKD/night", location:"3-min walk JR Ueno", link:"https://www.sakura-hotel.co.jp/ueno/en/" } 
+            ],
+            medium: [ 
+                { name:"Shibuya Stream Excel Hotel Tokyu", price:"1200 HKD/night", location:"Direct JR Shibuya", link:"https://www.tokyu-hotels-resorts.com/en/stream/shibuya/" }, 
+                { name:"Tokyo Station Hotel", price:"1300 HKD/night", location:"Inside JR Tokyo Station", link:"https://www.tokyostationhotel.jp/en/" } 
+            ],
+            high: [ 
+                { name:"The Ritz-Carlton Tokyo", price:"3800 HKD/night", location:"Roppongi Hills", link:"https://www.ritzcarlton.com/en/hotels/japan/tokyo/" } 
+            ]
+        }
+    },
+    london: {
+        transport: "London: Use London Underground (Tube), Overground & Buses. Buy Oyster Card/Contactless for cheapest fares. Zone 1 covers all major attractions.",
+        days: [
+            { day:1, title:"Central London", 
+                morning:{ name:"Big Ben & Westminster Abbey", station:"Westminster Underground (Circle/District Line)", link:"https://www.westminster-abbey.org/", remind:"Morning light is best for photos. Do not block pedestrian paths. Respect security rules." }, 
+                afternoon:{ name:"London Eye", station:"Waterloo Station (Bakerloo/Northern Line)", link:"https://www.londoneye.com/", remind:"Book fast track tickets online to save time. Rotation takes 30 minutes for full view." }, 
+                evening:{ name:"South Bank", station:"Waterloo Station", link:"https://www.southbankcentre.co.uk/", remind:"Evening street shows and buskers. Walk along the river. Safe and lively." } },
+            { day:2, title:"Royal & Historic", 
+                morning:{ name:"Buckingham Palace", station:"Green Park Tube (Piccadilly/Victoria Line)", link:"https://www.royal.uk/", remind:"Check the Changing of the Guard schedule in advance. Crowded so arrive early." }, 
+                afternoon:{ name:"Hyde Park", station:"Marble Arch Tube (Central Line)", link:"https://www.royalparks.org.uk/visit/parks/hyde-park", remind:"Large park. Wear walking shoes. Boat ride available at the Serpentine Lake." }, 
+                evening:{ name:"Oxford Street", station:"Oxford Circus Tube (Central/Bakerloo Line)", link:"https://www.oxfordstreet.co.uk/", remind:"Shops open till late. Busy shopping area. Use Oyster Card for transport." } },
+            { day:3, title:"Art & Culture", 
+                morning:{ name:"British Museum", station:"Russell Square Tube (Piccadilly Line)", link:"https://www.britishmuseum.org/", remind:"Free entry. Book free timed ticket online. Large so plan your route." }, 
+                afternoon:{ name:"Covent Garden", station:"Leicester Square Tube (Piccadilly Line)", link:"https://www.coventgarden.london/", remind:"Street performances, shops and cafes. Very lively in the afternoon." }, 
+                evening:{ name:"Soho", station:"Piccadilly Circus Tube (Piccadilly/Bakerloo Line)", link:"https://www.visitlondon.com/things-to-do/soho", remind:"Safe for night walk. Restaurants, bars and theaters. Vibrant night life." } },
+            { day:4, title:"River & History", 
+                morning:{ name:"Tower of London", station:"Tower Hill Tube (Circle/District Line)", link:"https://www.hrp.org.uk/tower-of-london/", remind:"See the Crown Jewels. Book ticket in advance. Guided tour included." }, 
+                afternoon:{ name:"Tower Bridge", station:"Tower Hill Tube", link:"https://www.towerbridge.org.uk/", remind:"Famous photo spot. Walk across the glass floor for amazing views." }, 
+                evening:{ name:"Borough Market", station:"London Bridge Tube (Jubilee/Northern Line)", link:"https://boroughmarket.org.uk/", remind:"Street food and fresh food. Open till late. Try local British snacks." } },
+            { day:5, title:"Local London", 
+                morning:{ name:"Camden Market", station:"Camden Town Tube (Northern Line)", link:"https://www.camdenmarket.com/", remind:"Alternative style, vintage and street food. Very busy on weekends." }, 
+                afternoon:{ name:"Primrose Hill", station:"Swiss Cottage Tube (Jubilee Line)", link:"https://www.royalparks.org.uk/visit/parks/primrose-hill", remind:"Skyline view of London. Short walk up the hill. Calm and beautiful." }, 
+                evening:{ name:"Regent's Park", station:"Regent's Park Tube (Bakerloo Line)", link:"https://www.royalparks.org.uk/visit/parks/regents-park", remind:"Quiet evening walk. Beautiful park and rose garden." } },
+            { day:6, title:"West London", 
+                morning:{ name:"Notting Hill", station:"Notting Hill Gate Tube (Central/Circle Line)", link:"https://www.visitlondon.com/things-to-do/notting-hill", remind:"Colorful houses. Movie location. Quiet and beautiful neighborhood." }, 
+                afternoon:{ name:"Portobello Market", station:"Ladbroke Grove Tube (Circle/Hammersmith Line)", link:"https://www.portobelloroad.co.uk/", remind:"Vintage market and antiques. Best in the afternoon." }, 
+                evening:{ name:"Kensington", station:"High Street Kensington Tube (Circle/District Line)", link:"https://www.visitlondon.com/things-to-do/kensington", remind:"Luxury area. High-end shops and restaurants." } },
+            { day:7, title:"East London", 
+                morning:{ name:"Shoreditch", station:"Shoreditch High St Overground", link:"https://www.visitlondon.com/things-to-do/shoreditch", remind:"Famous street art. Walk around and take photos. Coffee shops." }, 
+                afternoon:{ name:"Brick Lane", station:"Aldgate East Tube (Hammersmith/City Line)", link:"https://www.visitlondon.com/things-to-do/brick-lane", remind:"Curry houses and art markets. Trendy and cultural area." }, 
+                evening:{ name:"Canary Wharf", station:"Canary Wharf Tube (Jubilee Line)", link:"https://canarywharf.com/", remind:"Modern skyscrapers. Beautiful night lights. Business district." } },
+            { day:8, title:"Park & Palaces", 
+                morning:{ name:"Kensington Palace", station:"High Street Kensington Tube", link:"https://www.hrp.org.uk/kensington-palace/", remind:"Royal home and gardens. Book ticket in advance. Quiet and elegant." }, 
+                afternoon:{ name:"Serpentine Lake", station:"Hyde Park Corner Tube (Piccadilly Line)", link:"https://www.royalparks.org.uk/visit/parks/hyde-park/serpentine-lake", remind:"Boat ride available. Relax by the lake. Enjoy nature." }, 
+                evening:{ name:"Knightsbridge", station:"Knightsbridge Tube (Piccadilly Line)", link:"https://www.visitlondon.com/things-to-do/knightsbridge", remind:"Harrods luxury shopping. Open till late. Elegant area." } },
+            { day:9, title:"Suburb Day", 
+                morning:{ name:"Richmond Park", station:"Richmond Tube (District Line)", link:"https://www.royalparks.org.uk/visit/parks/richmond-park", remind:"Wild deer sighting. Keep distance and do not feed animals. Large park." }, 
+                afternoon:{ name:"Kingston upon Thames", station:"Kingston Rail Station", link:"https://www.kingston.gov.uk/", remind:"River town. Shopping and cafes by the river." }, 
+                evening:{ name:"Wimbledon", station:"Wimbledon Tube (District Line)", link:"https://www.wimbledon.com/", remind:"Tennis area. Visit the museum. Walk around the village." } },
+            { day:10, title:"Final Relax", 
+                morning:{ name:"St. James's Park", station:"St. James's Park Tube (Circle/District Line)", link:"https://www.royalparks.org.uk/visit/parks/st-jamess-park", remind:"Best park view of palaces. Pelicans and beautiful garden." }, 
+                afternoon:{ name:"Trafalgar Square", station:"Charing Cross Tube (Bakerloo/Northern Line)", link:"https://www.visitlondon.com/things-to-do/trafalgar-square", remind:"National Gallery free entry. Fountains and statues." }, 
+                evening:{ name:"Leicester Square", station:"Leicester Square Tube", link:"https://www.visitlondon.com/things-to-do/leicester-square", remind:"West End theaters. Bright lights and night life." } }
+        ],
+        hotels: {
+            low: [ 
+                { name:"St. Pancras Youth Hostel", price:"400 HKD/night", location:"5-min walk St. Pancras Station", link:"https://www.yha.org.uk/hostel/yha-london-st-pancras" }, 
+                { name:"London Central YHA", price:"380 HKD/night", location:"Near King's Cross Station", link:"https://www.yha.org.uk/hostel/yha-london-central" } 
+            ],
+            medium: [ 
+                { name:"Premier Inn London City Bank", price:"1100 HKD/night", location:"Near Liverpool St Station", link:"https://www.premierinn.com/gb/en/hotels/london/london-city-bank.html" }, 
+                { name:"Holiday Inn London Bloomsbury", price:"1250 HKD/night", location:"5-min walk British Museum", link:"https://www.ihg.com/en/holiday-inn/hotels/gb/en/london/londbc" } 
+            ],
+            high: [ 
+                { name:"The Langham London", price:"4200 HKD/night", location:"Marylebone, Central London", link:"https://www.langhamhotels.com/en/the-langham/london/" } 
+            ]
+        }
+    },
+    bangkok: {
+        transport: "Bangkok: Use BTS Skytrain (Green/Gold Line), MRT Subway & Chao Phraya Express Boat. Buy Rabbit Card (BTS) or Blue Card (MRT). Avoid tuk-tuk scams.",
+        days: [
+            { day:1, title:"Royal Bangkok", 
+                morning:{ name:"Grand Palace", station:"Boat to Tha Tien Pier", link:"https://www.royalgrandpalace.th/", remind:"Dress properly: cover shoulders and knees. No sleeveless shirts or short pants. Prepare small change for tickets." }, 
+                afternoon:{ name:"Wat Arun", station:"Tha Tien Pier by boat", link:"https://www.watarun.org/", remind:"Best light before sunset. Beautiful temple for photos. Steps are steep so be careful." }, 
+                evening:{ name:"Khao San Road", station:"Bus to Khao San", link:"https://www.khaosanroad.com/", remind:"Beware of pickpockets. Street food and bars. Keep your belongings safe." } },
+            { day:2, title:"Shopping & Life", 
+                morning:{ name:"Chatuchak Weekend Market", station:"Mo Chit BTS Skytrain", link:"https://www.chatuchakmarket.org/", remind:"Go early to avoid heat. Largest weekend market. Bargain politely. Bring cash." }, 
+                afternoon:{ name:"Siam Paragon", station:"Siam BTS Skytrain", link:"https://www.siamparagon.co.th/", remind:"Luxury mall. Air-conditioned. Food court on lower floor." }, 
+                evening:{ name:"Asiatique The Riverfront", station:"Saphan Taksin BTS + Boat", link:"https://www.asiatique.com/", remind:"Beautiful night view. Shopping and dinner by river." } },
+            { day:3, title:"Local Experience", 
+                morning:{ name:"Wat Pho", station:"Tha Tien Pier", link:"https://www.watpho.com/", remind:"Reclining Buddha. Large temple. Thai massage available nearby." }, 
+                afternoon:{ name:"MBK Center", station:"National Stadium BTS", link:"https://www.mbk-center.co.th/", remind:"Affordable shopping. Bargain for lower prices. Many electronics and gifts." }, 
+                evening:{ name:"Silom Night Market", station:"Silom BTS", link:"https://www.visitbangkok.com/en/districts/silom/", remind:"Street food available. Safe and busy. Try Thai local food." } },
+            { day:4, title:"River & Temples", 
+                morning:{ name:"Wat Traimit", station:"Hua Lamphong MRT", link:"https://www.wattraimitwitthayaram.org/", remind:"Golden Buddha statue. Temple is quiet and peaceful." }, 
+                afternoon:{ name:"Wat Suthat", station:"Sao Chingcha Bus Stop", link:"https://www.watsuthat.org/", remind:"Old temple. Giant swing nearby. Respect local religion." }, 
+                evening:{ name:"Yaowarat Chinatown", station:"Yaowarat Bus", link:"https://www.visitbangkok.com/en/districts/chinatown/", remind:"Seafood and night market. Bright lights. Delicious street food." } },
+            { day:5, title:"Local Lifestyle", 
+                morning:{ name:"Lumpini Park", station:"Lumpini BTS", link:"https://www.parkbangkok.com/lumpini-park/", remind:"Boat and relax. Largest park in Bangkok. Avoid feeding monitor lizards." }, 
+                afternoon:{ name:"Siam Square", station:"Siam BTS", link:"https://www.siamsquare.co.th/", remind:"Young fashion and cheap shops. Popular with students." }, 
+                evening:{ name:"Thong Lor", station:"Thong Lor BTS", link:"https://www.visitbangkok.com/en/districts/thonglor/", remind:"Trendy restaurants and cafes. Modern and upscale area." } },
+            { day:6, title:"Day Trip", 
+                morning:{ name:"Ayutthaya", station:"Mo Chit Bus Terminal", link:"https://www.ayutthaya.go.th/", remind:"Ancient ruins. Day trip about 1.5 hours. Wear sun protection." }, 
+                afternoon:{ name:"Ayutthaya Historical Park", station:"Boat trip", link:"https://www.ayutthaya.go.th/tourism/", remind:"Historic tour. Many old temples. Take boat for best view." }, 
+                evening:{ name:"Return to Bangkok", station:"State Railway Train", link:"https://www.railway.co.th/", remind:"Evening return. Book train ticket early." } },
+            { day:7, title:"Local Food Tour", 
+                morning:{ name:"Pak Khlong Talat Flower Market", station:"Khlong Toei Pier", link:"https://www.visitbangkok.com/en/things-to-do/markets/bangkok-flower-market/", remind:"Fresh flowers. Open early. Colorful and fragrant market." }, 
+                afternoon:{ name:"Khlong Toei Market", station:"Khlong Toei MRT", link:"https://www.visitbangkok.com/en/things-to-do/markets/khlong-toei-market/", remind:"Local food. Real Thai street food. Cheap and delicious." }, 
+                evening:{ name:"Ekkamai", station:"Ekkamai BTS", link:"https://www.visitbangkok.com/en/districts/ekkamai/", remind:"Gourmet area. Nice restaurants and cafes." } },
+            { day:8, title:"Art & Culture", 
+                morning:{ name:"Bangkok Art & Culture Centre", station:"Siam BTS", link:"https://www.bacc.or.th/", remind:"Art galleries and exhibitions. Free entry. Creative space." }, 
+                afternoon:{ name:"Jim Thompson House", station:"National Stadium BTS", link:"https://www.jimthompsonhouse.com/", remind:"Silk museum. Traditional Thai house. Guided tour available." }, 
+                evening:{ name:"Patpong Night Market", station:"Silom BTS", link:"https://www.visitbangkok.com/en/districts/patpong/", remind:"Night market. Gentle bargaining. Safe area." } },
+            { day:9, title:"Relax Day", 
+                morning:{ name:"Chatuchak Park", station:"Mo Chit BTS", link:"https://www.parkbangkok.com/central-park/", remind:"Morning exercise. Local people jogging and relaxing." }, 
+                afternoon:{ name:"Union Mall", station:"Mo Chit BTS", link:"https://www.unionmall.co.th/", remind:"Budget shopping. Cheap clothes and accessories." }, 
+                evening:{ name:"Train Night Market Ratchada", station:"Ratchada MRT", link:"https://www.traintnightmarketratchada.com/", remind:"Trendy night market. Photo spots and street food." } },
+            { day:10, title:"Farewell Day", 
+                morning:{ name:"Wat Benchamabophit (Marble Temple)", station:"Democracy Monument Bus", link:"https://www.watbenchamabophit.com/", remind:"Marble temple. Beautiful and clean. Quiet atmosphere." }, 
+                afternoon:{ name:"Siam Discovery", station:"Siam BTS", link:"https://www.siamdiscovery.co.th/", remind:"Modern mall. Design and lifestyle shopping." }, 
+                evening:{ name:"Riverside Dinner Cruise", station:"Saphan Taksin Pier", link:"https://www.visitbangkok.com/en/things-to-do/dining/riverside-restaurants/", remind:"River view dinner. Beautiful end of trip." } }
+        ],
+        hotels: {
+            low: [ 
+                { name:"The Backpacker Hostel Khao San", price:"200 HKD/night", location:"Khao San Road", link:"https://www.backpackerhostelkhaosan.com/" }, 
+                { name:"Siam Lodge Hostel", price:"220 HKD/night", location:"Near Siam BTS", link:"https://www.siamlodge.com/" } 
+            ],
+            medium: [ 
+                { name:"Holiday Inn Express Bangkok Silom", price:"900 HKD/night", location:"Silom BTS Station", link:"https://www.ihg.com/en/holiday-inn-express/hotels/th/en/bangkok/h5z8e/hoteldetail" }, 
+                { name:"Amari Bangkok", price:"1100 HKD/night", location:"Near Central World", link:"https://www.amari.com/bangkok/" } 
+            ],
+            high: [ 
+                { name:"Mandarin Oriental Bangkok", price:"3800 HKD/night", location:"Chao Phraya Riverfront", link:"https://www.mandarinoriental.com/en/bangkok/" } 
+            ]
+        }
+    }
+};
+
+document.getElementById('travelForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const loading = document.getElementById('loading');
+    const result = document.getElementById('result');
+    loading.classList.remove('hidden');
+    result.classList.add('hidden');
+
+    setTimeout(() => {
+        const city = document.getElementById('dest').value.toLowerCase().trim();
+        renderPlan(city);
+        loading.classList.add('hidden');
+        result.classList.remove('hidden');
+    }, 1200);
+});
+
+function renderPlan(city) {
+    const days = parseInt(document.getElementById('days').value);
+    const budget = document.getElementById('budget').value;
+    const itinerary = document.getElementById('itinerary');
+    const hotels = document.getElementById('hotels');
+    const jrReminder = document.getElementById('jrReminder');
+    const transportContent = document.getElementById('transportContent');
+
+    let validCity = data[city] ? city : 'tokyo';
+    
+    // SHOW JR REMINDER ONLY FOR TOKYO
+    jrReminder.classList.toggle('hidden', validCity !== 'tokyo');
+    transportContent.innerHTML = `<i class="fa-solid fa-train mr-1"></i> ${data[validCity].transport}`;
+
+    // RENDER ITINERARY
+    let html = '';
+    for (let i = 0; i < Math.min(days, 10); i++) {
+        const d = data[validCity].days[i];
+        html += `
+        <div class="itinerary-day">
+            <h4 class="font-bold text-xl text-blue-600">Day ${d.day}: ${d.title}</h4>
+            <div class="mb-3">
+                <p class="font-semibold">🌅 Morning: <a href="${d.morning.link}" target="_blank" class="link">${d.morning.name}</a></p>
+                <p class="text-sm text-gray-600">🚆 Transport: ${d.morning.station}</p>
+                <p class="reminder">${d.morning.remind}</p>
+            </div>
+            <div class="mb-3">
+                <p class="font-semibold">☀️ Afternoon: <a href="${d.afternoon.link}" target="_blank" class="link">${d.afternoon.name}</a></p>
+                <p class="text-sm text-gray-600">🚆 Transport: ${d.afternoon.station}</p>
+                <p class="reminder">${d.afternoon.remind}</p>
+            </div>
+            <div>
+                <p class="font-semibold">🌙 Evening: <a href="${d.evening.link}" target="_blank" class="link">${d.evening.name}</a></p>
+                <p class="text-sm text-gray-600">🚆 Transport: ${d.evening.station}</p>
+                <p class="reminder">${d.evening.remind}</p>
+            </div>
+        </div>`;
+    }
+    itinerary.innerHTML = html;
+
+    // RENDER HOTELS
+    let htl = '';
+    data[validCity].hotels[budget].forEach(h => {
+        htl += `
+        <div class="hotel-card">
+            <p class="font-bold"><a href="${h.link}" target="_blank" class="link">${h.name}</a></p>
+            <p class="text-blue-600 mt-1">${h.price}</p>
+            <p class="text-sm text-gray-600 mt-1">📍 ${h.location}</p>
+        </div>`;
+    });
+    hotels.innerHTML = htl;
+}
+</script>
+</body>
+</html>
